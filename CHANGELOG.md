@@ -5,6 +5,7 @@ Notable changes to Sparkle will be documented in this file.
 ## [0.9.7] - 07/08/2026
 
 ### Added
+- Regression tests for feature and performance CSV column order, repeated append/reload cycles, and preservation of values, seeds, headers, and configuration metadata. [Issue#233]
 - New `groupwise_computation` setting/CLI flag to disable per-feature-group extractor runs when splitting is not desired. [Issue#210]
 - Sparkle now detects active jobs that are writing to the Performance or Feature data before allowing structural modifications to those files. [Issue#209]
 - Added unit tests for the job locking functionality introduced in `jobs.py`. [Issue#209]
@@ -19,6 +20,7 @@ Notable changes to Sparkle will be documented in this file.
 - `resolve_instance_name` now takes the owning instance set name, so instances sharing a name across different sets are no longer confused with one another. [Issue#230]
 
 ### Fixed
+- Preserve CSV column order when loading `FeatureDataFrame` and `PerformanceDataFrame`, preventing appended feature values, solver measurements, and seeds from being written under mismatched headers. Row sorting and alphabetical solver-name listing remain unchanged. [Issue#233]
 
 ## [0.9.6] - 21/01/2026
 
