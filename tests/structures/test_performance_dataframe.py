@@ -65,8 +65,7 @@ def test_append_preserves_named_values_and_seeds(
 ) -> None:
     """Keep solver/configuration identities across multi-row append/reload cycles."""
     path = tmp_path / "performance.csv"
-    # Multiple solvers/configurations distinguish values that could be misplaced.
-    # Two objectives and runs also exercise updates spanning several rows.
+
     frame = PerformanceDataFrame(
         path,
         configurations={
@@ -79,10 +78,8 @@ def test_append_preserves_named_values_and_seeds(
     )
     # Test descending (False) and ascending (True) column orders on disk.
     # sort_index changes memory, save_csv then writes that order to the CSV.
-    # The former constructor sorted ascending even when the CSV was descending.
     frame.sort_index(axis=1, ascending=sorted_header, inplace=True)
     frame.save_csv()
-    # Remember the saved layout and configuration metadata for later comparisons.
     header = path.read_bytes().splitlines()[:4]
     columns = frame.columns.copy()
     configurations = frame.configurations
@@ -91,7 +88,6 @@ def test_append_preserves_named_values_and_seeds(
         ("TCA", "ConfigZ", "Banking1", 41, 248212599),
         ("FastCA", "Default", "Banking1", 43, 4021654196),
         ("TCA", "Default", "Banking2", 47, 503578283),
-        # Replace an earlier value/seed pair while preserving the other results.
         ("TCA", "ConfigZ", "Banking1", 53, 3301902105),
     ]
     for solver, configuration, instance, value, seed in updates:
@@ -99,8 +95,6 @@ def test_append_preserves_named_values_and_seeds(
         # The loaded column order must match the order saved above.
         frame = PerformanceDataFrame(path)
         assert frame.columns.equals(columns)
-        # single_row=True targets quality/run 1. Otherwise, None selects both
-        # objectives and both runs, the same synthetic pair is assigned to each.
         frame.set_value(
             [value, seed],
             solver,
@@ -126,12 +120,9 @@ def test_append_preserves_named_values_and_seeds(
             for column in loaded.columns:
                 value = loaded.loc[row, column]
                 if (row, column) in expected:
-                    # Check all updates so far, including previous values/seeds.
                     assert value == expected[row, column]
                 else:
-                    # Untouched cells must not receive misplaced values or seeds.
                     assert math.isnan(value)
-        # Appending measurements must preserve configuration metadata and headers.
         assert loaded.configurations == configurations
         assert path.read_bytes().splitlines()[:4] == header
 
