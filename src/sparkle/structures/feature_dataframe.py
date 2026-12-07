@@ -98,9 +98,8 @@ class FeatureDataFrame(pd.DataFrame):
             self.set_index(idx_cols, inplace=True)  # Restore the MultiIndex (in-place)
             self.index.names = FeatureDataFrame.multi_dim_index_names
 
-        # Sort the index to optimize lookup speed
+        # Sort rows for lookup, but preserve the CSV column order for appended rows.
         self.sort_index(axis=0, inplace=True)
-        self.sort_index(axis=1, inplace=True)
 
     def add_extractor(
         self: FeatureDataFrame,

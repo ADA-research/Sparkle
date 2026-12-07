@@ -7,13 +7,12 @@
 
 ### Initialise the Sparkle platform
 
+# Before initialising, change the objective from PAR10 to quality in Settings/sparkle_settings.ini so the platform initialises with the correct objective.
 sparkle initialise
-
-# Afterwards, update the objective in the `Settings/sparkle_settings.ini` (See general section): Replace `PAR10` with `quality`.
 
 ### Add instances
 
-# Add instance files in a given directory, without running solvers or feature extractors yet. In addition to the instance files, the directory should contain a file `instances.csv` where each line contains a space separated list of files that together form an instance.
+# Add instance files in a given directory, without running solvers or feature extractors yet. The directory should contain `instances.csv`, with one comma-separated row per logical instance: its name followed by its component file paths in order, for example Banking1,Banking1.model,Banking1.constraints.
 
 sparkle add_instances Examples/Resources/CCAG/Instances/CCAG/
 
@@ -39,7 +38,7 @@ sparkle add_feature_extractor Examples/Resources/CCAG/Extractors/CCAG-features_s
 sparkle compute_features
 
 ### Run the solvers
-# Run the solvers on all instances. For the CCAG (Constrained Covering Array Generation) problem we measure the quality by setting the objective in `Settings/sparkle_settings.ini` to quality. Note that you need to set this right after initialising the platform, see the instructions at the top.
+# Run the solvers on all instances. For CCAG we measure quality, configured manually before initialisation above.
 
 sparkle run_solvers --performance-data
 

@@ -154,6 +154,52 @@ def test_set_value(feature_df: FeatureDataFrame) -> None:
     assert new_value == -1.5
 
 
+@pytest.mark.parametrize("sorted_header", [False, True])
+def test_append_preserves_named_values(tmp_path: Path, sorted_header: bool) -> None:
+    """Keep feature identities and previous values through repeated append/reload."""
+    path = tmp_path / "features.csv"
+    features = {
+        "ExtractorZ": [("base", "num_constraint"), ("base", "num_option")],
+        "ExtractorA": [("extra", "num_constraint"), ("base", "num_constraint")],
+    }
+    frame = FeatureDataFrame(
+        path, [("CCAG", "Banking1"), ("CCAG", "Banking2")], features
+    )
+    # Test descending (False) and ascending (True) column orders on disk.
+    # sort_index changes memory, save_csv then writes that order to the CSV.
+    frame.sort_index(axis=1, ascending=sorted_header, inplace=True)
+    frame.save_csv()
+    header = path.read_bytes().splitlines()[:4]
+    columns = frame.columns.copy()
+    expected = {}
+    updates = [
+        ("Banking1", "ExtractorZ", "base", ["num_constraint", "num_option"], [112, 5]),
+        ("Banking2", "ExtractorA", "extra", ["num_constraint"], [29]),
+        ("Banking1", "ExtractorA", "base", ["num_constraint"], [17]),
+        ("Banking1", "ExtractorZ", "base", ["num_constraint"], [113]),
+    ]
+    for instance, extractor, group, names, values in updates:
+        # Simulate successive workers loading the CSV before appending results.
+        # The loaded column order must match the order saved above.
+        frame = FeatureDataFrame(path)
+        assert frame.columns.equals(columns)
+        frame.set_value(
+            "CCAG", instance, extractor, group, names, values, append_write_csv=True
+        )
+        for name, value in zip(names, values):
+            expected[(("CCAG", instance), (extractor, group, name))] = value
+        loaded = FeatureDataFrame(path)
+        assert loaded.columns.equals(columns)
+        for row in loaded.index:
+            for column in loaded.columns:
+                value = loaded.loc[row, column]
+                if (row, column) in expected:
+                    assert value == expected[row, column]
+                else:
+                    assert math.isnan(value)
+        assert path.read_bytes().splitlines()[:4] == header
+
+
 def test_has_missing_vectors(feature_df: FeatureDataFrame) -> None:
     """Test for method has_missing_vectors in specific scenarios."""
     # Initially, all vectors are missing
