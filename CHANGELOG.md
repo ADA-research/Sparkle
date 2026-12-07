@@ -2,6 +2,12 @@
 
 Notable changes to Sparkle will be documented in this file.
 
+## [0.9.7.1] - 07/12/2026
+
+HOTFIX
+
+- Minor release for bug fix w.r.t. unintended column reshuffling in PerformanceDataFrame.
+
 ## [0.9.7] - 07/08/2026
 
 ### Added
