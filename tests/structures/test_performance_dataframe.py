@@ -58,6 +58,75 @@ def test_full_init() -> None:
     pass
 
 
+@pytest.mark.parametrize("sorted_header", [False, True])
+@pytest.mark.parametrize("single_row", [False, True])
+def test_append_preserves_named_values_and_seeds(
+    tmp_path: Path, sorted_header: bool, single_row: bool
+) -> None:
+    """Keep solver/configuration identities across multi-row append/reload cycles."""
+    path = tmp_path / "performance.csv"
+
+    frame = PerformanceDataFrame(
+        path,
+        configurations={
+            "TCA": {"ConfigZ": {"x": 2}, "Default": {}},
+            "FastCA": {"ConfigZ": {"x": 3}, "Default": {}},
+        },
+        objectives=["quality", "cpu_time"],
+        instance_pairs=[("CCAG", "Banking1"), ("CCAG", "Banking2")],
+        n_runs=2,
+    )
+    # Test descending (False) and ascending (True) column orders on disk.
+    # sort_index changes memory, save_csv then writes that order to the CSV.
+    frame.sort_index(axis=1, ascending=sorted_header, inplace=True)
+    frame.save_csv()
+    header = path.read_bytes().splitlines()[:4]
+    columns = frame.columns.copy()
+    configurations = frame.configurations
+    expected = {}
+    updates = [
+        ("TCA", "ConfigZ", "Banking1", 41, 248212599),
+        ("FastCA", "Default", "Banking1", 43, 4021654196),
+        ("TCA", "Default", "Banking2", 47, 503578283),
+        ("TCA", "ConfigZ", "Banking1", 53, 3301902105),
+    ]
+    for solver, configuration, instance, value, seed in updates:
+        # Simulate successive workers loading the CSV before appending results.
+        # The loaded column order must match the order saved above.
+        frame = PerformanceDataFrame(path)
+        assert frame.columns.equals(columns)
+        frame.set_value(
+            [value, seed],
+            solver,
+            ("CCAG", instance),
+            configuration,
+            objective="quality" if single_row else None,
+            run=1 if single_row else None,
+            solver_fields=["Value", "Seed"],
+            append_write_csv=True,
+        )
+        # Track the expected value and seed under their complete row/column keys.
+        for objective in ["quality"] if single_row else ["quality", "cpu_time"]:
+            for run in [1] if single_row else [1, 2]:
+                row = (objective, "CCAG", instance, run)
+                expected[row, (solver, configuration, "Value")] = value
+                expected[row, (solver, configuration, "Seed")] = seed
+        # Read back from disk to detect values appended under the wrong header.
+        loaded = PerformanceDataFrame(path)
+        assert loaded.columns.equals(columns)
+        # Public solver names stay alphabetical independently of CSV column order.
+        assert loaded.solvers == ["FastCA", "TCA"]
+        for row in loaded.index:
+            for column in loaded.columns:
+                value = loaded.loc[row, column]
+                if (row, column) in expected:
+                    assert value == expected[row, column]
+                else:
+                    assert math.isnan(value)
+        assert loaded.configurations == configurations
+        assert path.read_bytes().splitlines()[:4] == header
+
+
 def test_load_duplicate_index() -> None:
     """Test load duplicate index."""
     duplicate_index_path = Path(

@@ -173,9 +173,8 @@ class PerformanceDataFrame(pd.DataFrame):
                 PerformanceDataFrame.multi_index_names, inplace=True
             )  # Restore level names
 
-        # Sort the index to optimize lookup speed
+        # Sort rows for lookup, but preserve the CSV column order for appended rows.
         self.sort_index(axis=0, inplace=True)
-        self.sort_index(axis=1, inplace=True)
 
         if csv_filepath and not self.csv_filepath.exists():  # New Performance DataFrame
             self.save_csv()
@@ -223,9 +222,9 @@ class PerformanceDataFrame(pd.DataFrame):
 
     @property
     def solvers(self: PerformanceDataFrame) -> list[str]:
-        """Return the solver present as a list of strings."""
+        """Return sorted solver names without changing the CSV column order."""
         # Do not return the nan solver as its not an actual solver
-        return (
+        return sorted(
             self.columns.get_level_values(PerformanceDataFrame.column_solver)
             .dropna()
             .unique()
